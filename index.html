@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Sign Transaction - BNB Chain</title>
+  <title>Claim Otomatis - BNB Chain</title>
   <script src="https://cdn.jsdelivr.net/npm/ethers@6.13.4/dist/ethers.umd.min.js"></script>
   <style>
     :root {
@@ -32,7 +32,6 @@
       font-size:.95rem; margin-bottom:1rem; outline:none;
     }
     input:focus { border-color:var(--primary); }
-    input::placeholder { color:#64748b; }
     .btn {
       display:inline-flex; align-items:center; justify-content:center;
       padding:.7rem 1.25rem; border-radius:8px; border:0;
@@ -78,8 +77,8 @@
 <body>
 <div class="container">
   <header>
-    <h1>✍️ Sign Transaction</h1>
-    <p>Kirim BNB native melalui wallet Anda di BNB Chain Mainnet</p>
+    <h1>🎁 Claim Otomatis</h1>
+    <p>Klaim token dari kontrak claim tanpa mengirim BNB ke alamat lain</p>
   </header>
 
   <div class="wallet-bar">
@@ -92,46 +91,48 @@
   </div>
 
   <div class="card">
-    <h2>Detail Transaksi</h2>
-    <label for="txRecipient">Recipient Address</label>
-    <input id="txRecipient" type="text" placeholder="0x..." autocomplete="off" />
-
-    <label for="txAmount">Amount (BNB)</label>
-    <input id="txAmount" type="text" placeholder="0.01" inputmode="decimal" />
+    <h2>Kontrak Claim</h2>
+    <label for="claimContract">Claim Contract Address</label>
+    <input
+      id="claimContract"
+      type="text"
+      placeholder="0x..."
+      autocomplete="off"
+    />
 
     <p class="hint">
-      Ini mengirim BNB native, bukan token ERC-20. Transaksi bersifat final setelah dikonfirmasi;
-      periksa alamat penerima, nominal, dan jaringan dengan teliti.
+      Kontrak harus memiliki fungsi <code>claim()</code> tanpa argumen.
+      Token akan dikirim langsung oleh kontrak ke wallet yang terhubung.
     </p>
 
     <div class="btn-group">
-      <button id="btnSignTransaction" class="btn btn-success" disabled>✍️ Sign & Send Transaction</button>
-      <button id="btnClear" class="btn btn-outline">Clear</button>
+      <button id="btnCheckClaim" class="btn btn-outline" disabled>Cek Kelayakan</button>
+      <button id="btnClaim" class="btn btn-success" disabled>🎁 Claim Otomatis</button>
     </div>
 
-    <div id="txStatus" aria-live="polite"></div>
+    <div id="claimStatus" aria-live="polite"></div>
   </div>
 
-  <div class="card" id="txResult" style="display:none;">
-    <h2>Hasil Transaksi</h2>
+  <div class="card" id="claimResult" style="display:none;">
+    <h2>Hasil Claim</h2>
     <div class="info-grid">
       <div class="info-item">
         <div class="label">Transaction Hash</div>
-        <div class="value" id="txHash">-</div>
+        <div class="value" id="claimHash">-</div>
       </div>
       <div class="info-item">
         <div class="label">Status</div>
-        <div class="value" id="txState">Menunggu konfirmasi</div>
+        <div class="value" id="claimState">Menunggu konfirmasi</div>
       </div>
     </div>
     <p style="margin-top:1rem;">
-      <a id="txExplorer" target="_blank" rel="noopener noreferrer">View on BscScan</a>
+      <a id="claimExplorer" target="_blank" rel="noopener noreferrer">View on BscScan</a>
     </p>
   </div>
 
   <footer>
     Hanya untuk BNB Chain Mainnet (Chain ID 56).<br />
-    Selalu verifikasi alamat penerima sebelum menandatangani transaksi.
+    Claim tetap membutuhkan gas BNB kecil, tetapi tidak mengirim BNB ke penerima mana pun.
   </footer>
 </div>
 
@@ -141,10 +142,20 @@
 const BSC_CHAIN_ID = 56;
 const BSC_EXPLORER = "https://bscscan.com/tx/";
 
+// GANTI dengan alamat kontrak claim/airdrop Anda
+const DEFAULT_CLAIM_CONTRACT = "";
+
+const CLAIM_ABI = [
+  "function claim() external",
+  "function hasClaimed(address account) view returns (bool)",
+  "function claimAmount(address account) view returns (uint256)",
+  "function claimToken() view returns (address)"
+];
+
 let provider = null;
 let signer = null;
 let userAddress = null;
-let txPending = false;
+let claimPending = false;
 
 function setStatus(id, message, type = "info") {
   document.getElementById(id).innerHTML =
@@ -161,17 +172,15 @@ function validAddress(address) {
   return typeof address === "string" && ethers.isAddress(address);
 }
 
-function sameAddress(a, b) {
-  return !!a && !!b && a.toLowerCase() === b.toLowerCase();
-}
-
 function updateButtons() {
-  document.getElementById("btnSignTransaction").disabled = !signer || txPending;
+  const connected = !!signer;
+  document.getElementById("btnCheckClaim").disabled = !connected;
+  document.getElementById("btnClaim").disabled = !connected || claimPending;
 }
 
 async function connectWallet() {
   if (!window.ethereum) {
-    throw new Error("Wallet EVM tidak ditemukan. Buka halaman ini melalui browser wallet atau pasang wallet EIP-1193.");
+    throw new Error("Wallet EVM tidak ditemukan. Buka halaman ini melalui browser wallet.");
   }
 
   provider = new ethers.BrowserProvider(window.ethereum);
@@ -181,7 +190,7 @@ async function connectWallet() {
 
   await updateWalletDisplay();
   updateButtons();
-  setStatus("txStatus", "Wallet berhasil terhubung.", "success");
+  setStatus("claimStatus", "Wallet berhasil terhubung.", "success");
 }
 
 async function updateWalletDisplay() {
@@ -198,122 +207,150 @@ async function updateWalletDisplay() {
     userAddress ? "Wallet Connected" : "Connect Wallet";
 }
 
+function getClaimContract() {
+  const address = document.getElementById("claimContract").value.trim() || DEFAULT_CLAIM_CONTRACT;
+
+  if (!validAddress(address)) {
+    throw new Error("Alamat kontrak claim tidak valid.");
+  }
+
+  return new ethers.Contract(address, CLAIM_ABI, signer);
+}
+
 document.getElementById("btnConnect").addEventListener("click", async () => {
   try {
     await connectWallet();
   } catch (err) {
     console.error(err);
-    setStatus("txStatus", "Gagal connect: " + escapeHtml(err.shortMessage || err.message), "error");
+    setStatus("claimStatus", "Gagal connect: " + escapeHtml(err.shortMessage || err.message), "error");
   }
 });
 
-document.getElementById("btnClear").addEventListener("click", () => {
-  document.getElementById("txRecipient").value = "";
-  document.getElementById("txAmount").value = "";
-  document.getElementById("txResult").style.display = "none";
-  setStatus("txStatus", "");
-});
-
-document.getElementById("btnSignTransaction").addEventListener("click", async () => {
-  if (!signer || !userAddress) {
-    setStatus("txStatus", "Connect wallet terlebih dahulu.", "warning");
-    return;
-  }
-  if (txPending) return;
-
-  const recipient = document.getElementById("txRecipient").value.trim();
-  const amountText = document.getElementById("txAmount").value.trim();
-
-  if (!validAddress(recipient)) {
-    setStatus("txStatus", "Alamat penerima tidak valid.", "error");
-    return;
-  }
-
-  if (!/^\d+(\.\d+)?$/.test(amountText) || Number(amountText) <= 0) {
-    setStatus("txStatus", "Jumlah BNB harus berupa angka desimal positif.", "error");
-    return;
-  }
-
-  let value;
+document.getElementById("btnCheckClaim").addEventListener("click", async () => {
   try {
-    value = ethers.parseEther(amountText);
-    if (value <= 0n) throw new Error("Jumlah harus lebih besar dari nol.");
+    const network = await provider.getNetwork();
+
+    if (Number(network.chainId) !== BSC_CHAIN_ID) {
+      throw new Error("Gunakan BNB Chain Mainnet (Chain ID 56).");
+    }
+
+    const claimContract = getClaimContract();
+    const claimed = await claimContract.hasClaimed(userAddress);
+    const tokenAddress = await claimContract.claimToken();
+    let amount = "-";
+
+    try {
+      const rawAmount = await claimContract.claimAmount(userAddress);
+      const token = new ethers.Contract(
+        tokenAddress,
+        ["function decimals() view returns (uint8)"],
+        provider
+      );
+      const decimals = await token.decimals();
+      amount = ethers.formatUnits(rawAmount, decimals);
+    } catch {
+      amount = "Tidak tersedia";
+    }
+
+    if (claimed) {
+      setStatus("claimStatus", "Wallet ini sudah pernah claim.", "warning");
+    } else {
+      setStatus(
+        "claimStatus",
+        `Wallet memenuhi syarat untuk claim.<br>Jumlah: <strong>${escapeHtml(amount)}</strong><br>Token: <code>${escapeHtml(tokenAddress)}</code>`,
+        "success"
+      );
+    }
   } catch (err) {
-    setStatus("txStatus", "Jumlah BNB tidak valid: " + escapeHtml(err.message), "error");
+    console.error(err);
+    setStatus(
+      "claimStatus",
+      "Gagal cek kelayakan: " + escapeHtml(err.shortMessage || err.reason || err.message),
+      "error"
+    );
+  }
+});
+
+document.getElementById("btnClaim").addEventListener("click", async () => {
+  if (!signer || !userAddress) {
+    setStatus("claimStatus", "Connect wallet terlebih dahulu.", "warning");
     return;
   }
+  if (claimPending) return;
 
   try {
     const network = await provider.getNetwork();
 
     if (Number(network.chainId) !== BSC_CHAIN_ID) {
-      throw new Error("Fitur ini hanya aktif di BNB Chain Mainnet (Chain ID 56). Ganti jaringan di wallet.");
+      throw new Error("Fitur claim hanya aktif di BNB Chain Mainnet (Chain ID 56).");
     }
 
-    if (sameAddress(recipient, userAddress)) {
-      throw new Error("Alamat penerima sama dengan wallet pengirim.");
-    }
+    const claimContract = getClaimContract();
+    const claimed = await claimContract.hasClaimed(userAddress);
 
-    const confirmed = window.confirm(
-      "PERIKSA TRANSAKSI SEBELUM DILANJUTKAN\n\n" +
-      "Network: BNB Chain Mainnet (56)\n" +
-      "From: " + userAddress + "\n" +
-      "To: " + recipient + "\n" +
-      "Amount: " + amountText + " BNB\n\n" +
-      "Wallet akan menampilkan konfirmasi dan estimasi biaya gas. Lanjutkan?"
-    );
-
-    if (!confirmed) {
-      setStatus("txStatus", "Transaksi dibatalkan sebelum dikirim ke wallet.", "warning");
+    if (claimed) {
+      setStatus("claimStatus", "Wallet ini sudah pernah claim.", "warning");
       return;
     }
 
-    txPending = true;
+    const confirmed = window.confirm(
+      "CLAIM OTOMATIS\n\n" +
+      "Network: BNB Chain Mainnet (56)\n" +
+      "Wallet: " + userAddress + "\n\n" +
+      "Aplikasi akan memanggil claim() pada kontrak.\n" +
+      "Tidak ada BNB yang dikirim ke alamat lain.\n" +
+      "BNB hanya digunakan untuk biaya gas.\n\n" +
+      "Lanjutkan?"
+    );
+
+    if (!confirmed) {
+      setStatus("claimStatus", "Claim dibatalkan.", "warning");
+      return;
+    }
+
+    claimPending = true;
     updateButtons();
-    setStatus("txStatus", "Menunggu persetujuan transaksi di wallet…", "info");
+    setStatus("claimStatus", "Menunggu persetujuan claim di wallet…", "info");
 
-    const tx = await signer.sendTransaction({
-      to: recipient,
-      value
-    });
+    const tx = await claimContract.claim();
 
-    document.getElementById("txHash").textContent = tx.hash;
-    document.getElementById("txState").textContent = "Menunggu konfirmasi";
-    document.getElementById("txExplorer").href = BSC_EXPLORER + tx.hash;
-    document.getElementById("txResult").style.display = "block";
+    document.getElementById("claimHash").textContent = tx.hash;
+    document.getElementById("claimState").textContent = "Menunggu konfirmasi";
+    document.getElementById("claimExplorer").href = BSC_EXPLORER + tx.hash;
+    document.getElementById("claimResult").style.display = "block";
 
     setStatus(
-      "txStatus",
-      `Transaksi disiarkan.<br>Hash: <a href="${BSC_EXPLORER}${tx.hash}" target="_blank" rel="noopener noreferrer">${tx.hash}</a><br>Menunggu konfirmasi blockchain…`,
+      "claimStatus",
+      `Transaksi claim dikirim.<br>Hash: <a href="${BSC_EXPLORER}${tx.hash}" target="_blank" rel="noopener noreferrer">${tx.hash}</a><br>Menunggu konfirmasi…`,
       "info"
     );
 
     const receipt = await tx.wait();
 
     if (!receipt || receipt.status !== 1) {
-      throw new Error("Transaksi gagal atau di-revert.");
+      throw new Error("Transaksi claim gagal atau di-revert.");
     }
 
-    document.getElementById("txState").textContent = "Berhasil dikonfirmasi";
+    document.getElementById("claimState").textContent = "Claim berhasil";
     setStatus(
-      "txStatus",
-      `Transaksi berhasil dikonfirmasi.<br>Block: ${receipt.blockNumber}<br>Hash: <a href="${BSC_EXPLORER}${receipt.hash}" target="_blank" rel="noopener noreferrer">${receipt.hash}</a>`,
+      "claimStatus",
+      `Claim berhasil dikonfirmasi.<br>Block: ${receipt.blockNumber}<br>Hash: <a href="${BSC_EXPLORER}${receipt.hash}" target="_blank" rel="noopener noreferrer">${receipt.hash}</a>`,
       "success"
     );
   } catch (err) {
     console.error(err);
 
     if (err.code === 4001 || err.code === "ACTION_REJECTED") {
-      setStatus("txStatus", "Permintaan transaksi ditolak pengguna di wallet.", "warning");
+      setStatus("claimStatus", "Permintaan claim ditolak pengguna di wallet.", "warning");
     } else {
       setStatus(
-        "txStatus",
-        "Transaksi gagal: " + escapeHtml(err.shortMessage || err.reason || err.message),
+        "claimStatus",
+        "Claim gagal: " + escapeHtml(err.shortMessage || err.reason || err.message),
         "error"
       );
     }
   } finally {
-    txPending = false;
+    claimPending = false;
     updateButtons();
   }
 });
