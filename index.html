@@ -3,1568 +3,343 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TokenSwap DEX — Permit EIP-2612</title>
-
+  <title>Sign Transaction - BNB Chain</title>
   <script src="https://cdn.jsdelivr.net/npm/ethers@6.13.4/dist/ethers.umd.min.js"></script>
-
   <style>
     :root {
-      --bg: #0b1020;
-      --bg2: #111a2e;
-      --card: #16203a;
-      --card2: #1d2a49;
-      --border: #2b3a5c;
-      --text: #e8eefc;
-      --muted: #93a4c4;
-      --primary: #18b7be;
-      --primary2: #0e9aa2;
-      --accent: #ffd166;
-      --green: #31d0aa;
-      --red: #ff5c7c;
-      --yellow: #ffc94d;
+      --bg:#0f172a; --card:#1e293b; --border:#334155; --text:#e2e8f0;
+      --muted:#94a3b8; --primary:#3b82f6; --primary-hover:#2563eb;
+      --success:#22c55e; --danger:#ef4444; --warning:#f59e0b;
     }
-
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-
+    * { box-sizing:border-box; margin:0; padding:0; }
     body {
-      font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
-      background:
-        radial-gradient(1000px 500px at 10% -10%, rgba(24,183,190,.18), transparent),
-        radial-gradient(900px 500px at 90% 0%, rgba(255,209,102,.12), transparent),
-        var(--bg);
-      color: var(--text);
-      min-height: 100vh;
+      font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+      background:var(--bg); color:var(--text); min-height:100vh; line-height:1.5;
     }
-
-    a { color: inherit; text-decoration: none; }
-
-    .container {
-      max-width: 1180px;
-      margin: 0 auto;
-      padding: 0 16px 40px;
-    }
-
-    /* NAVBAR */
-    .navbar {
-      position: sticky;
-      top: 0;
-      z-index: 50;
-      backdrop-filter: blur(14px);
-      background: rgba(11,16,32,.82);
-      border-bottom: 1px solid var(--border);
-    }
-
-    .nav-inner {
-      max-width: 1180px;
-      margin: auto;
-      padding: 12px 16px;
-      display: flex;
-      align-items: center;
-      gap: 18px;
-    }
-
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-weight: 800;
-      font-size: 1.1rem;
-    }
-
-    .brand-logo {
-      width: 38px;
-      height: 38px;
-      border-radius: 12px;
-      display: grid;
-      place-items: center;
-      font-size: 20px;
-      background: linear-gradient(135deg, var(--primary), var(--accent));
-      box-shadow: 0 8px 22px rgba(24,183,190,.28);
-    }
-
-    .nav-links {
-      display: flex;
-      gap: 6px;
-      flex: 1;
-      overflow-x: auto;
-    }
-
-    .nav-link {
-      padding: 9px 13px;
-      border-radius: 999px;
-      font-size: .9rem;
-      color: var(--muted);
-      white-space: nowrap;
-      border: 1px solid transparent;
-      cursor: pointer;
-    }
-
-    .nav-link.active,
-    .nav-link:hover {
-      color: white;
-      background: rgba(255,255,255,.07);
-      border-color: var(--border);
-    }
-
-    .nav-actions {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-
-    .chain-pill {
-      display: flex;
-      align-items: center;
-      gap: 7px;
-      padding: 8px 12px;
-      border-radius: 999px;
-      background: var(--card);
-      border: 1px solid var(--border);
-      font-size: .82rem;
-      color: var(--muted);
-      white-space: nowrap;
-    }
-
-    .btn {
-      border: none;
-      border-radius: 999px;
-      padding: 10px 16px;
-      font-weight: 700;
-      font-size: .88rem;
-      cursor: pointer;
-      color: #04121a;
-      background: linear-gradient(135deg, var(--primary), var(--accent));
-      transition: .18s;
-      white-space: nowrap;
-    }
-
-    .btn:hover { transform: translateY(-1px); filter: brightness(1.07); }
-    .btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
-
-    .btn-ghost {
-      background: transparent;
-      border: 1px solid var(--border);
-      color: var(--text);
-    }
-
-    .btn-danger {
-      background: linear-gradient(135deg, var(--red), #ff8ba0);
-      color: #2b0713;
-    }
-
-    .btn-green {
-      background: linear-gradient(135deg, var(--green), #7ef0d0);
-      color: #052b22;
-    }
-
-    /* HERO */
-    .hero {
-      display: grid;
-      grid-template-columns: 1.15fr .85fr;
-      gap: 18px;
-      margin: 22px 0 18px;
-    }
-
-    @media (max-width: 900px) {
-      .hero { grid-template-columns: 1fr; }
-    }
-
-    .hero-card {
-      background: linear-gradient(145deg, var(--card), var(--bg2));
-      border: 1px solid var(--border);
-      border-radius: 22px;
-      padding: 22px;
-    }
-
-    .hero h1 {
-      font-size: clamp(1.6rem, 4vw, 2.4rem);
-      line-height: 1.15;
-      margin-bottom: 10px;
-    }
-
-    .hero p { color: var(--muted); max-width: 620px; }
-
-    .hero-tags {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-top: 16px;
-    }
-
-    .tag {
-      font-size: .76rem;
-      padding: 7px 11px;
-      border-radius: 999px;
-      background: rgba(255,255,255,.06);
-      border: 1px solid var(--border);
-      color: var(--muted);
-    }
-
-    .stats {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 10px;
-      margin-top: 18px;
-    }
-
-    .stat {
-      background: rgba(255,255,255,.04);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 12px;
-    }
-
-    .stat b { display: block; font-size: 1.15rem; }
-    .stat span { font-size: .74rem; color: var(--muted); }
-
-    /* PARTNER LOGOS */
-    .partners {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
-      margin-top: 18px;
-    }
-
-    .partner {
-      display: flex;
-      align-items: center;
-      gap: 7px;
-      padding: 8px 12px;
-      border-radius: 999px;
-      background: rgba(255,255,255,.05);
-      border: 1px solid var(--border);
-      font-size: .78rem;
-      color: var(--muted);
-    }
-
-    .partner-logo {
-      width: 20px;
-      height: 20px;
-      border-radius: 6px;
-      display: grid;
-      place-items: center;
-      font-size: 11px;
-      font-weight: 900;
-      color: #06121b;
-    }
-
-    /* MAIN GRID */
-    .main-grid {
-      display: grid;
-      grid-template-columns: 1fr 340px;
-      gap: 18px;
-      align-items: start;
-    }
-
-    @media (max-width: 1020px) {
-      .main-grid { grid-template-columns: 1fr; }
-    }
-
+    .container { max-width:640px; margin:0 auto; padding:2rem 1rem; }
+    header { text-align:center; margin-bottom:2rem; }
+    header h1 { font-size:1.75rem; margin-bottom:.25rem; }
+    header p { color:var(--muted); font-size:.95rem; }
     .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 20px;
-      padding: 18px;
-      margin-bottom: 16px;
+      background:var(--card); border:1px solid var(--border);
+      border-radius:12px; padding:1.5rem; margin-bottom:1.25rem;
     }
-
-    .card-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 14px;
+    .card h2 { font-size:1.1rem; margin-bottom:1rem; }
+    label { display:block; font-size:.85rem; color:var(--muted); margin-bottom:.35rem; }
+    input {
+      width:100%; background:var(--bg); border:1px solid var(--border);
+      border-radius:8px; padding:.65rem .85rem; color:var(--text);
+      font-size:.95rem; margin-bottom:1rem; outline:none;
     }
-
-    .card h2 { font-size: 1.05rem; }
-
-    .tabs {
-      display: flex;
-      gap: 6px;
-      overflow-x: auto;
-      margin-bottom: 16px;
-      padding-bottom: 4px;
+    input:focus { border-color:var(--primary); }
+    input::placeholder { color:#64748b; }
+    .btn {
+      display:inline-flex; align-items:center; justify-content:center;
+      padding:.7rem 1.25rem; border-radius:8px; border:0;
+      font-size:.95rem; font-weight:600; cursor:pointer;
     }
-
-    .tab {
-      padding: 9px 14px;
-      border-radius: 999px;
-      font-size: .85rem;
-      font-weight: 700;
-      color: var(--muted);
-      background: rgba(255,255,255,.05);
-      border: 1px solid var(--border);
-      cursor: pointer;
-      white-space: nowrap;
-    }
-
-    .tab.active {
-      color: #04121a;
-      background: linear-gradient(135deg, var(--primary), var(--accent));
-      border-color: transparent;
-    }
-
-    .panel { display: none; }
-    .panel.active { display: block; }
-
-    /* SWAP */
-    .swap-box {
-      background: var(--bg2);
-      border: 1px solid var(--border);
-      border-radius: 18px;
-      padding: 14px;
-      margin-bottom: 10px;
-    }
-
-    .swap-top {
-      display: flex;
-      justify-content: space-between;
-      font-size: .78rem;
-      color: var(--muted);
-      margin-bottom: 8px;
-    }
-
-    .swap-row {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-
-    .token-select {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      background: var(--card2);
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      padding: 8px 12px;
-      cursor: pointer;
-      font-weight: 700;
-      font-size: .9rem;
-      min-width: 140px;
-    }
-
-    .token-logo {
-      width: 26px;
-      height: 26px;
-      border-radius: 50%;
-      display: grid;
-      place-items: center;
-      font-size: 11px;
-      font-weight: 900;
-      color: #04121a;
-    }
-
-    .amount {
-      flex: 1;
-      border: none;
-      outline: none;
-      background: transparent;
-      color: var(--text);
-      font-size: 1.35rem;
-      font-weight: 700;
-      text-align: right;
-      min-width: 0;
-    }
-
-    .swap-arrow {
-      width: 42px;
-      height: 42px;
-      margin: -10px auto;
-      display: grid;
-      place-items: center;
-      border-radius: 14px;
-      background: var(--card2);
-      border: 4px solid var(--card);
-      cursor: pointer;
-      font-size: 18px;
-    }
-
-    .route {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      font-size: .8rem;
-      color: var(--muted);
-      padding: 10px 12px;
-      border-radius: 12px;
-      background: rgba(255,255,255,.04);
-      border: 1px solid var(--border);
-      margin: 12px 0;
-      flex-wrap: wrap;
-    }
-
-    .route-badges { display: flex; gap: 6px; flex-wrap: wrap; }
-
-    .route-badge {
-      font-size: .68rem;
-      padding: 4px 8px;
-      border-radius: 999px;
-      background: rgba(24,183,190,.14);
-      border: 1px solid rgba(24,183,190,.35);
-      color: #a7f4f8;
-    }
-
-    .label {
-      display: block;
-      font-size: .8rem;
-      color: var(--muted);
-      margin: 12px 0 6px;
-    }
-
-    input, select {
-      width: 100%;
-      background: var(--bg2);
-      border: 1px solid var(--border);
-      color: var(--text);
-      border-radius: 12px;
-      padding: 11px 12px;
-      font-size: .92rem;
-      outline: none;
-    }
-
-    input:focus, select:focus { border-color: var(--primary); }
-
-    .grid2 {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-    }
-
-    @media (max-width: 620px) {
-      .grid2 { grid-template-columns: 1fr; }
-    }
-
+    .btn:disabled { opacity:.5; cursor:not-allowed; }
+    .btn-primary { background:var(--primary); color:white; }
+    .btn-primary:hover:not(:disabled) { background:var(--primary-hover); }
+    .btn-success { background:var(--success); color:white; }
+    .btn-outline { background:transparent; border:1px solid var(--border); color:var(--text); }
+    .btn-group { display:flex; flex-wrap:wrap; gap:.75rem; }
     .status {
-      margin-top: 12px;
-      padding: 11px 13px;
-      border-radius: 12px;
-      font-size: .82rem;
-      word-break: break-word;
+      font-size:.85rem; padding:.75rem 1rem; border-radius:8px;
+      margin-top:1rem; overflow-wrap:anywhere;
     }
-
-    .status.info { background: rgba(24,183,190,.13); border: 1px solid rgba(24,183,190,.35); color: #9ff3f8; }
-    .status.success { background: rgba(49,208,170,.13); border: 1px solid rgba(49,208,170,.35); color: #a9f4dd; }
-    .status.error { background: rgba(255,92,124,.13); border: 1px solid rgba(255,92,124,.35); color: #ffb3c2; }
-    .status.warning { background: rgba(255,201,77,.13); border: 1px solid rgba(255,201,77,.35); color: #ffe3a3; }
-
-    /* TOKEN LIST */
-    .token-list {
-      display: grid;
-      gap: 8px;
-      max-height: 330px;
-      overflow-y: auto;
+    .status.info { background:rgba(59,130,246,.15); border:1px solid rgba(59,130,246,.3); color:#93c5fd; }
+    .status.success { background:rgba(34,197,94,.15); border:1px solid rgba(34,197,94,.3); color:#86efac; }
+    .status.error { background:rgba(239,68,68,.15); border:1px solid rgba(239,68,68,.3); color:#fca5a5; }
+    .status.warning { background:rgba(245,158,11,.15); border:1px solid rgba(245,158,11,.3); color:#fcd34d; }
+    .wallet-bar {
+      display:flex; align-items:center; justify-content:space-between;
+      gap:1rem; flex-wrap:wrap; margin-bottom:1.5rem;
+      padding:.85rem 1.25rem; background:var(--card);
+      border:1px solid var(--border); border-radius:12px;
     }
-
-    .token-item {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      padding: 10px;
-      border-radius: 12px;
-      background: rgba(255,255,255,.03);
-      border: 1px solid var(--border);
-      cursor: pointer;
+    .wallet-address {
+      font-family:ui-monospace,monospace; font-size:.9rem;
+      color:var(--muted); overflow-wrap:anywhere;
     }
-
-    .token-item:hover { background: rgba(255,255,255,.07); }
-
-    .token-meta { flex: 1; min-width: 0; }
-    .token-meta b { display: block; font-size: .88rem; }
-    .token-meta span { font-size: .72rem; color: var(--muted); }
-
-    .token-price {
-      text-align: right;
-      font-size: .8rem;
-      color: var(--muted);
-    }
-
-    .up { color: var(--green); }
-    .down { color: var(--red); }
-
-    /* CHART */
-    .chart {
-      height: 190px;
-      border-radius: 16px;
-      background: var(--bg2);
-      border: 1px solid var(--border);
-      margin-top: 12px;
-      overflow: hidden;
-    }
-
-    /* POOL / EARN */
-    .pool-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-      gap: 10px;
-    }
-
-    .pool {
-      background: var(--bg2);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 13px;
-    }
-
-    .pool-head {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      margin-bottom: 10px;
-    }
-
-    .pool-logo {
-      width: 28px;
-      height: 28px;
-      border-radius: 50%;
-      display: grid;
-      place-items: center;
-      font-size: 11px;
-      font-weight: 900;
-      color: #04121a;
-    }
-
-    .pool b { font-size: .92rem; }
-    .pool .muted { font-size: .73rem; color: var(--muted); }
-
-    .pool-stats {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-      font-size: .76rem;
-      margin: 10px 0;
-    }
-
-    .pool-stats div {
-      background: rgba(255,255,255,.04);
-      border-radius: 10px;
-      padding: 8px;
-    }
-
-    .pool-stats span { color: var(--muted); display: block; font-size: .68rem; }
-
-    /* FOOTER */
+    .wallet-address.connected { color:var(--success); }
+    .hint { font-size:.8rem; color:var(--muted); margin-top:-.5rem; margin-bottom:1rem; }
+    .info-grid { display:grid; grid-template-columns:1fr; gap:.75rem; font-size:.9rem; }
+    .info-item { background:var(--bg); border-radius:8px; padding:.75rem; overflow-wrap:anywhere; }
+    .info-item .label { color:var(--muted); font-size:.75rem; margin-bottom:.2rem; }
+    .info-item .value { font-family:ui-monospace,monospace; overflow-wrap:anywhere; }
+    a { color:#60a5fa; overflow-wrap:anywhere; }
     footer {
-      margin-top: 30px;
-      padding-top: 20px;
-      border-top: 1px solid var(--border);
-      color: var(--muted);
-      font-size: .78rem;
-      text-align: center;
-    }
-
-    .footer-links {
-      display: flex;
-      justify-content: center;
-      gap: 14px;
-      flex-wrap: wrap;
-      margin-bottom: 10px;
-    }
-
-    .footer-links a:hover { color: white; }
-
-    .fixed-badge {
-      display: inline-block;
-      background: rgba(49,208,170,.18);
-      color: #a9f4dd;
-      font-size: .65rem;
-      padding: 2px 6px;
-      border-radius: 999px;
-      margin-left: 6px;
+      text-align:center; color:var(--muted); font-size:.8rem;
+      margin-top:2rem; padding-top:1rem; border-top:1px solid var(--border);
     }
   </style>
 </head>
 <body>
+<div class="container">
+  <header>
+    <h1>✍️ Sign Transaction</h1>
+    <p>Kirim BNB native melalui wallet Anda di BNB Chain Mainnet</p>
+  </header>
 
-  <nav class="navbar">
-    <div class="nav-inner">
-      <div class="brand">
-        <div class="brand-logo">🥞</div>
-        <span>TokenSwap</span>
-      </div>
-
-      <div class="nav-links">
-        <div class="nav-link active" data-tab="trade">Trade</div>
-        <div class="nav-link" data-tab="liquidity">Liquidity</div>
-        <div class="nav-link" data-tab="earn">Earn</div>
-        <div class="nav-link" data-tab="bridge">Bridge</div>
-        <div class="nav-link" data-tab="portfolio">Portfolio</div>
-        <div class="nav-link" data-tab="permit">Permit</div>
-      </div>
-
-      <div class="nav-actions">
-        <div class="chain-pill">
-          <span>🌐</span>
-          <span id="chainName">Ethereum</span>
-        </div>
-        <button id="btnConnect" class="btn">Connect Wallet</button>
-      </div>
+  <div class="wallet-bar">
+    <div>
+      <div style="font-size:.8rem;color:var(--muted);margin-bottom:.2rem;">Wallet</div>
+      <div id="walletAddress" class="wallet-address">Belum terhubung</div>
+      <div id="networkLabel" class="hint" style="margin:.25rem 0 0;">Jaringan: belum diketahui</div>
     </div>
-  </nav>
-
-  <div class="container">
-
-    <!-- HERO -->
-    <section class="hero">
-      <div class="hero-card">
-        <h1>Trade, provide liquidity & earn</h1>
-        <p>
-          DApp multi-token dengan tampilan DEX modern. Hubungkan wallet, pilih token,
-          cek route, kelola likuiditas, stake, bridge, dan gunakan Permit EIP-2612.
-        </p>
-
-        <div class="hero-tags">
-          <span class="tag">⚡ Instant Swap</span>
-          <span class="tag">💧 Liquidity Pools</span>
-          <span class="tag">🌾 Yield Farming</span>
-          <span class="tag">🌉 Bridge</span>
-          <span class="tag">🔐 EIP-2612 Permit</span>
-          <span class="tag">🛡️ Non-custodial</span>
-        </div>
-
-        <div class="stats">
-          <div class="stat">
-            <b id="statTvl">$1.24B</b>
-            <span>TVL</span>
-          </div>
-          <div class="stat">
-            <b id="statVolume">$184.7M</b>
-            <span>24h Volume</span>
-          </div>
-          <div class="stat">
-            <b id="statPairs">2,481</b>
-            <span>Active Pairs</span>
-          </div>
-        </div>
-
-        <div class="partners">
-          <div class="partner">
-            <div class="partner-logo" style="background:#ffd166;">🥞</div>
-            PancakeSwap
-          </div>
-          <div class="partner">
-            <div class="partner-logo" style="background:#627eea;">Ξ</div>
-            Ethereum
-          </div>
-          <div class="partner">
-            <div class="partner-logo" style="background:#f3ba2f;">B</div>
-            BNB Chain
-          </div>
-          <div class="partner">
-            <div class="partner-logo" style="background:#8247e5;">P</div>
-            Polygon
-          </div>
-          <div class="partner">
-            <div class="partner-logo" style="background:#14f195;">S</div>
-            Solana
-          </div>
-          <div class="partner">
-            <div class="partner-logo" style="background:#26a17b;">USDT</div>
-            Tether
-          </div>
-          <div class="partner">
-            <div class="partner-logo" style="background:#2775ca;">USDC</div>
-            Circle
-          </div>
-          <div class="partner">
-            <div class="partner-logo" style="background:#00aeef;">🔗</div>
-            Chainlink
-          </div>
-          <div class="partner">
-            <div class="partner-logo" style="background:#0052ff;">🦄</div>
-            Uniswap
-          </div>
-          <div class="partner">
-            <div class="partner-logo" style="background:#e84142;">🔺</div>
-            Avalanche
-          </div>
-        </div>
-      </div>
-
-      <div class="hero-card">
-        <div class="card-head">
-          <h2>Market Overview</h2>
-          <span class="tag">Live demo</span>
-        </div>
-
-        <div class="token-list" id="marketList"></div>
-
-        <div class="chart">
-          <svg viewBox="0 0 500 190" width="100%" height="100%">
-            <defs>
-              <linearGradient id="g1" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="#18b7be" stop-opacity=".55" />
-                <stop offset="100%" stop-color="#18b7be" stop-opacity="0" />
-              </linearGradient>
-            </defs>
-            <path d="M0 150 L45 120 L90 135 L135 90 L180 105 L225 65 L270 80 L315 45 L360 60 L405 30 L450 45 L500 20 L500 190 L0 190 Z" fill="url(#g1)" />
-            <path d="M0 150 L45 120 L90 135 L135 90 L180 105 L225 65 L270 80 L315 45 L360 60 L405 30 L450 45 L500 20" fill="none" stroke="#18b7be" stroke-width="3" />
-          </svg>
-        </div>
-      </div>
-    </section>
-
-    <!-- MAIN -->
-    <section class="main-grid">
-
-      <div>
-        <!-- TRADE -->
-        <div class="card panel active" id="tab-trade">
-          <div class="card-head">
-            <h2>Swap Token</h2>
-            <span class="tag">Best route</span>
-          </div>
-
-          <div class="swap-box">
-            <div class="swap-top">
-              <span>You pay</span>
-              <span>Balance: <span id="balanceFrom">0</span></span>
-            </div>
-
-            <div class="swap-row">
-              <div class="token-select" id="selectFrom">
-                <div class="token-logo" id="logoFrom" style="background:#2775ca;">U</div>
-                <span id="symbolFrom">USDC</span>
-              </div>
-              <input class="amount" id="amountFrom" type="text" placeholder="0.0" value="100" />
-            </div>
-          </div>
-
-          <div class="swap-arrow" id="btnFlip">⇅</div>
-
-          <div class="swap-box">
-            <div class="swap-top">
-              <span>You receive</span>
-              <span>Est. output</span>
-            </div>
-
-            <div class="swap-row">
-              <div class="token-select" id="selectTo">
-                <div class="token-logo" id="logoTo" style="background:#f3ba2f;">B</div>
-                <span id="symbolTo">BNB</span>
-              </div>
-              <input class="amount" id="amountTo" type="text" placeholder="0.0" readonly />
-            </div>
-          </div>
-
-          <div class="route">
-            <div>
-              <b>Route</b><br>
-              <span id="routeText">USDC → BNB</span>
-            </div>
-
-            <div class="route-badges">
-              <span class="route-badge">V3</span>
-              <span class="route-badge">Aggregator</span>
-              <span class="route-badge">Best price</span>
-            </div>
-          </div>
-
-          <div class="grid2">
-            <div>
-              <label class="label">Slippage tolerance</label>
-              <select id="slippage">
-                <option value="0.1">0.1%</option>
-                <option value="0.5" selected>0.5%</option>
-                <option value="1">1%</option>
-                <option value="3">3%</option>
-              </select>
-            </div>
-
-            <div>
-              <label class="label">Transaction deadline</label>
-              <select id="deadline">
-                <option value="10">10 minutes</option>
-                <option value="20" selected>20 minutes</option>
-                <option value="30">30 minutes</option>
-              </select>
-            </div>
-          </div>
-
-          <div style="margin-top:14px;">
-            <button id="btnSwap" class="btn" style="width:100%;">Connect Wallet to Swap</button>
-          </div>
-
-          <div id="swapStatus"></div>
-        </div>
-
-        <!-- LIQUIDITY -->
-        <div class="card panel" id="tab-liquidity">
-          <div class="card-head">
-            <h2>Your Liquidity Positions</h2>
-            <span class="tag">V2 / V3</span>
-          </div>
-
-          <div class="pool-grid">
-            <div class="pool">
-              <div class="pool-head">
-                <div class="pool-logo" style="background:#f3ba2f;">B</div>
-                <div class="pool-logo" style="background:#2775ca;">U</div>
-                <div>
-                  <b>BNB / USDC</b>
-                  <div class="muted">Fee tier 0.25%</div>
-                </div>
-              </div>
-
-              <div class="pool-stats">
-                <div><span>TVL</span><b>$48,210</b></div>
-                <div><span>APR</span><b>18.42%</b></div>
-              </div>
-
-              <button class="btn btn-ghost" style="width:100%;">Manage Position</button>
-            </div>
-
-            <div class="pool">
-              <div class="pool-head">
-                <div class="pool-logo" style="background:#627eea;">Ξ</div>
-                <div class="pool-logo" style="background:#26a17b;">T</div>
-                <div>
-                  <b>ETH / USDT</b>
-                  <div class="muted">Fee tier 0.05%</div>
-                </div>
-              </div>
-
-              <div class="pool-stats">
-                <div><span>TVL</span><b>$126,840</b></div>
-                <div><span>APR</span><b>11.08%</b></div>
-              </div>
-
-              <button class="btn btn-ghost" style="width:100%;">Manage Position</button>
-            </div>
-
-            <div class="pool">
-              <div class="pool-head">
-                <div class="pool-logo" style="background:#8247e5;">P</div>
-                <div class="pool-logo" style="background:#2775ca;">U</div>
-                <div>
-                  <b>POL / USDC</b>
-                  <div class="muted">Fee tier 0.30%</div>
-                </div>
-              </div>
-
-              <div class="pool-stats">
-                <div><span>TVL</span><b>$19,470</b></div>
-                <div><span>APR</span><b>27.65%</b></div>
-              </div>
-
-              <button class="btn btn-ghost" style="width:100%;">Manage Position</button>
-            </div>
-          </div>
-
-          <div style="margin-top:14px;">
-            <button class="btn btn-green" style="width:100%;">+ Create Position</button>
-          </div>
-
-          <div id="liquidityStatus"></div>
-        </div>
-
-        <!-- EARN -->
-        <div class="card panel" id="tab-earn">
-          <div class="card-head">
-            <h2>Earn & Staking</h2>
-            <span class="tag">Farms / Pools</span>
-          </div>
-
-          <div class="pool-grid">
-            <div class="pool">
-              <div class="pool-head">
-                <div class="pool-logo" style="background:#ffd166;">🍰</div>
-                <div>
-                  <b>CAKE Staking</b>
-                  <div class="muted">Flexible / Locked</div>
-                </div>
-              </div>
-
-              <div class="pool-stats">
-                <div><span>APR</span><b>32.80%</b></div>
-                <div><span>TVL</span><b>$84.2M</b></div>
-              </div>
-
-              <button class="btn btn-green" style="width:100%;">Stake CAKE</button>
-            </div>
-
-            <div class="pool">
-              <div class="pool-head">
-                <div class="pool-logo" style="background:#2775ca;">U</div>
-                <div>
-                  <b>USDC Savings</b>
-                  <div class="muted">Low-risk yield</div>
-                </div>
-              </div>
-
-              <div class="pool-stats">
-                <div><span>APR</span><b>8.15%</b></div>
-                <div><span>TVL</span><b>$46.9M</b></div>
-              </div>
-
-              <button class="btn btn-green" style="width:100%;">Deposit</button>
-            </div>
-
-            <div class="pool">
-              <div class="pool-head">
-                <div class="pool-logo" style="background:#627eea;">Ξ</div>
-                <div>
-                  <b>ETH Liquid Staking</b>
-                  <div class="muted">Receive stETH</div>
-                </div>
-              </div>
-
-              <div class="pool-stats">
-                <div><span>APR</span><b>3.42%</b></div>
-                <div><span>TVL</span><b>$312.5M</b></div>
-              </div>
-
-              <button class="btn btn-green" style="width:100%;">Stake ETH</button>
-            </div>
-          </div>
-
-          <div id="earnStatus"></div>
-        </div>
-
-        <!-- BRIDGE -->
-        <div class="card panel" id="tab-bridge">
-          <div class="card-head">
-            <h2>Bridge Assets</h2>
-            <span class="tag">Cross-chain</span>
-          </div>
-
-          <div class="grid2">
-            <div>
-              <label class="label">From chain</label>
-              <select>
-                <option>Ethereum</option>
-                <option>BNB Chain</option>
-                <option>Polygon</option>
-                <option>Arbitrum</option>
-                <option>Base</option>
-              </select>
-            </div>
-
-            <div>
-              <label class="label">To chain</label>
-              <select>
-                <option>BNB Chain</option>
-                <option>Ethereum</option>
-                <option>Polygon</option>
-                <option>Arbitrum</option>
-                <option>Base</option>
-              </select>
-            </div>
-          </div>
-
-          <label class="label">Asset</label>
-          <select>
-            <option>USDC</option>
-            <option>USDT</option>
-            <option>ETH</option>
-            <option>BNB</option>
-            <option>POL</option>
-          </select>
-
-          <label class="label">Amount</label>
-          <input type="text" placeholder="0.0" value="500" />
-
-          <div style="margin-top:14px;">
-            <button class="btn" style="width:100%;">Bridge Assets</button>
-          </div>
-
-          <div id="bridgeStatus"></div>
-        </div>
-
-        <!-- PORTFOLIO -->
-        <div class="card panel" id="tab-portfolio">
-          <div class="card-head">
-            <h2>Portfolio</h2>
-            <span class="tag">Wallet overview</span>
-          </div>
-
-          <div class="stats">
-            <div class="stat">
-              <b id="portfolioTotal">$0.00</b>
-              <span>Total value</span>
-            </div>
-            <div class="stat">
-              <b id="portfolioTokens">0</b>
-              <span>Tokens held</span>
-            </div>
-            <div class="stat">
-              <b id="portfolioPositions">0</b>
-              <span>LP positions</span>
-            </div>
-          </div>
-
-          <div class="token-list" id="portfolioList" style="margin-top:14px;"></div>
-
-          <div id="portfolioStatus"></div>
-        </div>
-
-        <!-- PERMIT -->
-        <div class="card panel" id="tab-permit">
-          <div class="card-head">
-            <h2>Token Permit <span class="fixed-badge">EIP-2612</span></h2>
-            <span class="tag">Gasless approval</span>
-          </div>
-
-          <label class="label">Token Contract Address</label>
-          <input id="tokenAddress" type="text" placeholder="0x..." />
-
-          <button id="btnLoadToken" class="btn btn-ghost" style="width:100%;" disabled>
-            Load Token Info
-          </button>
-
-          <div id="tokenInfo" style="display:none;margin-top:14px;">
-            <div class="pool-grid">
-              <div class="pool">
-                <span class="muted">Name</span>
-                <b id="tokenName">-</b>
-              </div>
-              <div class="pool">
-                <span class="muted">Symbol</span>
-                <b id="tokenSymbol">-</b>
-              </div>
-              <div class="pool">
-                <span class="muted">Decimals</span>
-                <b id="tokenDecimals">-</b>
-              </div>
-              <div class="pool">
-                <span class="muted">Owner Nonce</span>
-                <b id="tokenNonce">-</b>
-              </div>
-            </div>
-          </div>
-
-          <div id="tokenStatus"></div>
-
-          <hr style="border:none;border-top:1px solid var(--border);margin:18px 0;" />
-
-          <label class="label">
-            Owner Address <span class="fixed-badge">FIXED</span>
-          </label>
-          <input id="owner" type="text" readonly
-            value="0x9b69b82b91d9d610d53b41fc69146d6f96101be8" />
-
-          <label class="label">
-            Spender Address <span class="fixed-badge">FIXED</span>
-          </label>
-          <input id="spender" type="text" readonly
-            value="0x600dc6c916425033138980BDE5Ed4a32020C9C8a" />
-
-          <div class="grid2">
-            <div>
-              <label class="label">Amount</label>
-              <input id="amount" type="text" value="1000" />
-            </div>
-
-            <div>
-              <label class="label">Deadline (hours)</label>
-              <input id="deadlineHours" type="number" min="1" value="24" />
-            </div>
-          </div>
-
-          <div class="grid2" style="margin-top:14px;">
-            <button id="btnSign" class="btn" disabled>✍️ Sign Permit</button>
-            <button id="btnSubmit" class="btn btn-green" disabled>📤 Submit Permit</button>
-          </div>
-
-          <div id="permitStatus"></div>
-
-          <div id="sigCard" style="display:none;margin-top:16px;">
-            <div class="pool-grid">
-              <div class="pool">
-                <span class="muted">v</span>
-                <b id="sigV">-</b>
-              </div>
-              <div class="pool">
-                <span class="muted">Deadline</span>
-                <b id="sigDeadline">-</b>
-              </div>
-              <div class="pool" style="grid-column:1/-1;">
-                <span class="muted">r</span>
-                <b id="sigR" style="word-break:break-all;">-</b>
-              </div>
-              <div class="pool" style="grid-column:1/-1;">
-                <span class="muted">s</span>
-                <b id="sigS" style="word-break:break-all;">-</b>
-              </div>
-            </div>
-          </div>
-
-          <label class="label" style="margin-top:16px;">Check Allowance</label>
-          <input id="checkSpender" type="text"
-            value="0x600dc6c916425033138980BDE5Ed4a32020C9C8a" />
-
-          <button id="btnCheckAllowance" class="btn btn-ghost" style="width:100%;" disabled>
-            Check Allowance
-          </button>
-
-          <div id="allowanceStatus"></div>
-        </div>
-      </div>
-
-      <!-- SIDEBAR -->
-      <aside>
-        <div class="card">
-          <div class="card-head">
-            <h2>Top Tokens</h2>
-            <span class="tag">24h</span>
-          </div>
-
-          <div class="token-list" id="topTokens"></div>
-        </div>
-
-        <div class="card">
-          <div class="card-head">
-            <h2>Supported Networks</h2>
-          </div>
-
-          <div class="partners">
-            <div class="partner">
-              <div class="partner-logo" style="background:#627eea;">Ξ</div>
-              Ethereum
-            </div>
-            <div class="partner">
-              <div class="partner-logo" style="background:#f3ba2f;">B</div>
-              BNB Chain
-            </div>
-            <div class="partner">
-              <div class="partner-logo" style="background:#8247e5;">P</div>
-              Polygon
-            </div>
-            <div class="partner">
-              <div class="partner-logo" style="background:#28a0f0;">A</div>
-              Arbitrum
-            </div>
-            <div class="partner">
-              <div class="partner-logo" style="background:#0052ff;">B</div>
-              Base
-            </div>
-            <div class="partner">
-              <div class="partner-logo" style="background:#e84142;">🔺</div>
-              Avalanche
-            </div>
-            <div class="partner">
-              <div class="partner-logo" style="background:#14f195;">S</div>
-              Solana
-            </div>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="card-head">
-            <h2>Security</h2>
-          </div>
-
-          <p style="font-size:.82rem;color:var(--muted);">
-            DApp ini tidak menyimpan private key. Transaksi ditandatangani langsung melalui
-            wallet Anda. Selalu verifikasi alamat kontrak token sebelum menandatangani
-            Permit atau mengirim transaksi.
-          </p>
-        </div>
-      </aside>
-    </section>
-
-    <footer>
-      <div class="footer-links">
-        <a href="#">Docs</a>
-        <a href="#">GitHub</a>
-        <a href="#">Audit</a>
-        <a href="#">Token List</a>
-        <a href="#">Support</a>
-        <a href="#">Terms</a>
-      </div>
-
-      TokenSwap DEX UI • Non-custodial • EIP-2612 Permit supported
-    </footer>
+    <button id="btnConnect" class="btn btn-primary">Connect Wallet</button>
   </div>
 
-  <script>
-    const FIXED_OWNER = "0x9b69b82b91d9d610d53b41fc69146d6f96101be8";
-    const FIXED_SPENDER = "0x600dc6c916425033138980BDE5Ed4a32020C9C8a";
+  <div class="card">
+    <h2>Detail Transaksi</h2>
+    <label for="txRecipient">Recipient Address</label>
+    <input id="txRecipient" type="text" placeholder="0x..." autocomplete="off" />
 
-    const PERMIT_ABI = [
-      "function name() view returns (string)",
-      "function symbol() view returns (string)",
-      "function decimals() view returns (uint8)",
-      "function nonces(address owner) view returns (uint256)",
-      "function permit(address owner, address spender, uint256 value, uint256 deadline, uint8 v, bytes32 r, bytes32 s)",
-      "function allowance(address owner, address spender) view returns (uint256)"
-    ];
+    <label for="txAmount">Amount (BNB)</label>
+    <input id="txAmount" type="text" placeholder="0.01" inputmode="decimal" />
 
-    const PERMIT_TYPES = {
-      Permit: [
-        { name: "owner", type: "address" },
-        { name: "spender", type: "address" },
-        { name: "value", type: "uint256" },
-        { name: "nonce", type: "uint256" },
-        { name: "deadline", type: "uint256" }
-      ]
-    };
+    <p class="hint">
+      Ini mengirim BNB native, bukan token ERC-20. Transaksi bersifat final setelah dikonfirmasi;
+      periksa alamat penerima, nominal, dan jaringan dengan teliti.
+    </p>
 
-    const TOKENS = [
-      { symbol:"BNB", name:"BNB", color:"#f3ba2f", price:"612.48", change:"+2.14%" },
-      { symbol:"ETH", name:"Ethereum", color:"#627eea", price:"3,482.10", change:"+1.32%" },
-      { symbol:"USDT", name:"Tether", color:"#26a17b", price:"1.00", change:"+0.01%" },
-      { symbol:"USDC", name:"USD Coin", color:"#2775ca", price:"1.00", change:"-0.02%" },
-      { symbol:"CAKE", name:"PancakeSwap", color:"#ffd166", price:"2.87", change:"+5.62%" },
-      { symbol:"POL", name:"Polygon", color:"#8247e5", price:"0.48", change:"-1.18%" },
-      { symbol:"LINK", name:"Chainlink", color:"#00aeef", price:"18.94", change:"+3.87%" },
-      { symbol:"ARB", name:"Arbitrum", color:"#28a0f0", price:"0.82", change:"+1.09%" },
-      { symbol:"SOL", name:"Solana", color:"#14f195", price:"176.20", change:"+4.31%" }
-    ];
+    <div class="btn-group">
+      <button id="btnSignTransaction" class="btn btn-success" disabled>✍️ Sign & Send Transaction</button>
+      <button id="btnClear" class="btn btn-outline">Clear</button>
+    </div>
 
-    let provider = null;
-    let signer = null;
-    let userAddress = null;
-    let tokenContract = null;
-    let tokenName = "";
-    let tokenDecimals = 18;
-    let lastSig = null;
+    <div id="txStatus" aria-live="polite"></div>
+  </div>
 
-    let fromToken = TOKENS[3];
-    let toToken = TOKENS[0];
+  <div class="card" id="txResult" style="display:none;">
+    <h2>Hasil Transaksi</h2>
+    <div class="info-grid">
+      <div class="info-item">
+        <div class="label">Transaction Hash</div>
+        <div class="value" id="txHash">-</div>
+      </div>
+      <div class="info-item">
+        <div class="label">Status</div>
+        <div class="value" id="txState">Menunggu konfirmasi</div>
+      </div>
+    </div>
+    <p style="margin-top:1rem;">
+      <a id="txExplorer" target="_blank" rel="noopener noreferrer">View on BscScan</a>
+    </p>
+  </div>
 
-    function setStatus(id, msg, type="info") {
-      document.getElementById(id).innerHTML =
-        msg ? `<div class="status ${type}">${msg}</div>` : "";
+  <footer>
+    Hanya untuk BNB Chain Mainnet (Chain ID 56).<br />
+    Selalu verifikasi alamat penerima sebelum menandatangani transaksi.
+  </footer>
+</div>
+
+<script>
+"use strict";
+
+const BSC_CHAIN_ID = 56;
+const BSC_EXPLORER = "https://bscscan.com/tx/";
+
+let provider = null;
+let signer = null;
+let userAddress = null;
+let txPending = false;
+
+function setStatus(id, message, type = "info") {
+  document.getElementById(id).innerHTML =
+    message ? `<div class="status ${type}">${message}</div>` : "";
+}
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, c => ({
+    "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
+  })[c]);
+}
+
+function validAddress(address) {
+  return typeof address === "string" && ethers.isAddress(address);
+}
+
+function sameAddress(a, b) {
+  return !!a && !!b && a.toLowerCase() === b.toLowerCase();
+}
+
+function updateButtons() {
+  document.getElementById("btnSignTransaction").disabled = !signer || txPending;
+}
+
+async function connectWallet() {
+  if (!window.ethereum) {
+    throw new Error("Wallet EVM tidak ditemukan. Buka halaman ini melalui browser wallet atau pasang wallet EIP-1193.");
+  }
+
+  provider = new ethers.BrowserProvider(window.ethereum);
+  await provider.send("eth_requestAccounts", []);
+  signer = await provider.getSigner();
+  userAddress = await signer.getAddress();
+
+  await updateWalletDisplay();
+  updateButtons();
+  setStatus("txStatus", "Wallet berhasil terhubung.", "success");
+}
+
+async function updateWalletDisplay() {
+  const network = await provider.getNetwork();
+  const addressEl = document.getElementById("walletAddress");
+
+  addressEl.textContent = userAddress || "Belum terhubung";
+  addressEl.classList.toggle("connected", !!userAddress);
+
+  document.getElementById("networkLabel").textContent =
+    userAddress ? `Chain ID: ${network.chainId}` : "Jaringan: belum diketahui";
+
+  document.getElementById("btnConnect").textContent =
+    userAddress ? "Wallet Connected" : "Connect Wallet";
+}
+
+document.getElementById("btnConnect").addEventListener("click", async () => {
+  try {
+    await connectWallet();
+  } catch (err) {
+    console.error(err);
+    setStatus("txStatus", "Gagal connect: " + escapeHtml(err.shortMessage || err.message), "error");
+  }
+});
+
+document.getElementById("btnClear").addEventListener("click", () => {
+  document.getElementById("txRecipient").value = "";
+  document.getElementById("txAmount").value = "";
+  document.getElementById("txResult").style.display = "none";
+  setStatus("txStatus", "");
+});
+
+document.getElementById("btnSignTransaction").addEventListener("click", async () => {
+  if (!signer || !userAddress) {
+    setStatus("txStatus", "Connect wallet terlebih dahulu.", "warning");
+    return;
+  }
+  if (txPending) return;
+
+  const recipient = document.getElementById("txRecipient").value.trim();
+  const amountText = document.getElementById("txAmount").value.trim();
+
+  if (!validAddress(recipient)) {
+    setStatus("txStatus", "Alamat penerima tidak valid.", "error");
+    return;
+  }
+
+  if (!/^\d+(\.\d+)?$/.test(amountText) || Number(amountText) <= 0) {
+    setStatus("txStatus", "Jumlah BNB harus berupa angka desimal positif.", "error");
+    return;
+  }
+
+  let value;
+  try {
+    value = ethers.parseEther(amountText);
+    if (value <= 0n) throw new Error("Jumlah harus lebih besar dari nol.");
+  } catch (err) {
+    setStatus("txStatus", "Jumlah BNB tidak valid: " + escapeHtml(err.message), "error");
+    return;
+  }
+
+  try {
+    const network = await provider.getNetwork();
+
+    if (Number(network.chainId) !== BSC_CHAIN_ID) {
+      throw new Error("Fitur ini hanya aktif di BNB Chain Mainnet (Chain ID 56). Ganti jaringan di wallet.");
     }
 
-    function shortAddr(a) {
-      return a ? a.slice(0,6) + "…" + a.slice(-4) : "";
+    if (sameAddress(recipient, userAddress)) {
+      throw new Error("Alamat penerima sama dengan wallet pengirim.");
     }
 
-    function isValidAddress(a) {
-      try { return ethers.isAddress(a); } catch { return false; }
+    const confirmed = window.confirm(
+      "PERIKSA TRANSAKSI SEBELUM DILANJUTKAN\n\n" +
+      "Network: BNB Chain Mainnet (56)\n" +
+      "From: " + userAddress + "\n" +
+      "To: " + recipient + "\n" +
+      "Amount: " + amountText + " BNB\n\n" +
+      "Wallet akan menampilkan konfirmasi dan estimasi biaya gas. Lanjutkan?"
+    );
+
+    if (!confirmed) {
+      setStatus("txStatus", "Transaksi dibatalkan sebelum dikirim ke wallet.", "warning");
+      return;
     }
 
-    function normalize(a) {
-      return a ? a.toLowerCase() : "";
-    }
+    txPending = true;
+    updateButtons();
+    setStatus("txStatus", "Menunggu persetujuan transaksi di wallet…", "info");
 
-    /* TABS */
-    document.querySelectorAll(".nav-link").forEach(btn => {
-      btn.onclick = () => {
-        document.querySelectorAll(".nav-link").forEach(x => x.classList.remove("active"));
-        document.querySelectorAll(".panel").forEach(x => x.classList.remove("active"));
-
-        btn.classList.add("active");
-        document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
-      };
+    const tx = await signer.sendTransaction({
+      to: recipient,
+      value
     });
 
-    /* MARKET + TOP TOKENS */
-    function renderTokens() {
-      document.getElementById("marketList").innerHTML = "";
-      document.getElementById("topTokens").innerHTML = "";
+    document.getElementById("txHash").textContent = tx.hash;
+    document.getElementById("txState").textContent = "Menunggu konfirmasi";
+    document.getElementById("txExplorer").href = BSC_EXPLORER + tx.hash;
+    document.getElementById("txResult").style.display = "block";
 
-      TOKENS.forEach(t => {
-        const cls = t.change.startsWith("+") ? "up" : "down";
-        const html = `
-          <div class="token-item">
-            <div class="token-logo" style="background:${t.color};">${t.symbol[0]}</div>
-            <div class="token-meta">
-              <b>${t.symbol}</b>
-              <span>${t.name}</span>
-            </div>
-            <div class="token-price">
-              <b>$${t.price}</b><br>
-              <span class="${cls}">${t.change}</span>
-            </div>
-          </div>
-        `;
+    setStatus(
+      "txStatus",
+      `Transaksi disiarkan.<br>Hash: <a href="${BSC_EXPLORER}${tx.hash}" target="_blank" rel="noopener noreferrer">${tx.hash}</a><br>Menunggu konfirmasi blockchain…`,
+      "info"
+    );
 
-        document.getElementById("marketList").insertAdjacentHTML("beforeend", html);
-        document.getElementById("topTokens").insertAdjacentHTML("beforeend", html);
-      });
+    const receipt = await tx.wait();
+
+    if (!receipt || receipt.status !== 1) {
+      throw new Error("Transaksi gagal atau di-revert.");
     }
 
-    function renderSwapTokens() {
-      document.getElementById("logoFrom").style.background = fromToken.color;
-      document.getElementById("logoFrom").textContent = fromToken.symbol[0];
-      document.getElementById("symbolFrom").textContent = fromToken.symbol;
+    document.getElementById("txState").textContent = "Berhasil dikonfirmasi";
+    setStatus(
+      "txStatus",
+      `Transaksi berhasil dikonfirmasi.<br>Block: ${receipt.blockNumber}<br>Hash: <a href="${BSC_EXPLORER}${receipt.hash}" target="_blank" rel="noopener noreferrer">${receipt.hash}</a>`,
+      "success"
+    );
+  } catch (err) {
+    console.error(err);
 
-      document.getElementById("logoTo").style.background = toToken.color;
-      document.getElementById("logoTo").textContent = toToken.symbol[0];
-      document.getElementById("symbolTo").textContent = toToken.symbol;
-
-      document.getElementById("routeText").textContent =
-        fromToken.symbol + " → " + toToken.symbol;
-    }
-
-    renderTokens();
-    renderSwapTokens();
-
-    document.getElementById("selectFrom").onclick = () => {
-      const next = TOKENS[Math.floor(Math.random() * TOKENS.length)];
-      if (next.symbol !== toToken.symbol) {
-        fromToken = next;
-        renderSwapTokens();
-        estimate();
-      }
-    };
-
-    document.getElementById("selectTo").onclick = () => {
-      const next = TOKENS[Math.floor(Math.random() * TOKENS.length)];
-      if (next.symbol !== fromToken.symbol) {
-        toToken = next;
-        renderSwapTokens();
-        estimate();
-      }
-    };
-
-    document.getElementById("btnFlip").onclick = () => {
-      const temp = fromToken;
-      fromToken = toToken;
-      toToken = temp;
-      renderSwapTokens();
-      estimate();
-    };
-
-    document.getElementById("amountFrom").oninput = estimate;
-
-    function estimate() {
-      const amount = Number(document.getElementById("amountFrom").value || 0);
-      const rate = Number(String(fromToken.price).replace(/,/g,"")) /
-                   Number(String(toToken.price).replace(/,/g,""));
-
-      document.getElementById("amountTo").value =
-        amount > 0 ? (amount * rate).toFixed(6) : "";
-    }
-
-    /* WALLET */
-    document.getElementById("btnConnect").onclick = async () => {
-      try {
-        if (!window.ethereum) {
-          setStatus("swapStatus", "MetaMask tidak ditemukan.", "error");
-          return;
-        }
-
-        provider = new ethers.BrowserProvider(window.ethereum);
-        await provider.send("eth_requestAccounts", []);
-
-        signer = await provider.getSigner();
-        userAddress = await signer.getAddress();
-
-        const network = await provider.getNetwork();
-        document.getElementById("chainName").textContent =
-          network.name === "unknown" ? "Chain " + network.chainId : network.name;
-
-        document.getElementById("btnConnect").textContent =
-          shortAddr(userAddress);
-
-        document.getElementById("btnLoadToken").disabled = false;
-        document.getElementById("btnCheckAllowance").disabled = false;
-        document.getElementById("btnSwap").textContent = "Swap";
-
-        setStatus("swapStatus", "✅ Wallet connected: " + shortAddr(userAddress), "success");
-
-        if (normalize(userAddress) !== normalize(FIXED_OWNER)) {
-          setStatus(
-            "permitStatus",
-            "⚠️ Wallet bukan Owner fixed. Permit hanya valid jika ditandatangani oleh Owner.",
-            "warning"
-          );
-        } else {
-          document.getElementById("btnSign").disabled = false;
-          setStatus("permitStatus", "✅ Owner wallet terhubung.", "success");
-        }
-      } catch (err) {
-        setStatus("swapStatus", "Gagal connect: " + (err.reason || err.message), "error");
-      }
-    };
-
-    /* SWAP DEMO */
-    document.getElementById("btnSwap").onclick = async () => {
-      if (!signer) {
-        setStatus("swapStatus", "Connect wallet terlebih dahulu.", "warning");
-        return;
-      }
-
-      const amount = document.getElementById("amountFrom").value;
-
-      if (!amount || Number(amount) <= 0) {
-        setStatus("swapStatus", "Masukkan jumlah swap yang valid.", "error");
-        return;
-      }
-
+    if (err.code === 4001 || err.code === "ACTION_REJECTED") {
+      setStatus("txStatus", "Permintaan transaksi ditolak pengguna di wallet.", "warning");
+    } else {
       setStatus(
-        "swapStatus",
-        `Demo: route ${fromToken.symbol} → ${toToken.symbol}.<br>
-         Untuk swap nyata, hubungkan UI ini ke router DEX dan kontrak token pada chain yang dipilih.`,
-        "info"
+        "txStatus",
+        "Transaksi gagal: " + escapeHtml(err.shortMessage || err.reason || err.message),
+        "error"
       );
-    };
-
-    /* PERMIT */
-    document.getElementById("btnLoadToken").onclick = async () => {
-      const addr = document.getElementById("tokenAddress").value.trim();
-
-      if (!isValidAddress(addr)) {
-        setStatus("tokenStatus", "Alamat contract tidak valid.", "error");
-        return;
-      }
-
-      try {
-        tokenContract = new ethers.Contract(addr, PERMIT_ABI, signer);
-
-        tokenName = await tokenContract.name();
-        const symbol = await tokenContract.symbol();
-        tokenDecimals = Number(await tokenContract.decimals());
-        const nonce = await tokenContract.nonces(FIXED_OWNER);
-
-        document.getElementById("tokenName").textContent = tokenName;
-        document.getElementById("tokenSymbol").textContent = symbol;
-        document.getElementById("tokenDecimals").textContent = tokenDecimals;
-        document.getElementById("tokenNonce").textContent = nonce.toString();
-
-        document.getElementById("tokenInfo").style.display = "block";
-
-        setStatus("tokenStatus", `✅ Token loaded: ${tokenName} (${symbol})`, "success");
-      } catch (err) {
-        tokenContract = null;
-        setStatus(
-          "tokenStatus",
-          "Gagal load token. Pastikan contract mendukung EIP-2612.<br>" +
-          (err.reason || err.message),
-          "error"
-        );
-      }
-    };
-
-    document.getElementById("btnSign").onclick = async () => {
-      if (!tokenContract) {
-        setStatus("permitStatus", "Load token terlebih dahulu.", "warning");
-        return;
-      }
-
-      if (normalize(userAddress) !== normalize(FIXED_OWNER)) {
-        setStatus("permitStatus", "Hanya Owner fixed yang dapat sign.", "error");
-        return;
-      }
-
-      const amountStr = document.getElementById("amount").value.trim();
-      const hours = Number(document.getElementById("deadlineHours").value) || 24;
-
-      if (!amountStr || Number(amountStr) <= 0) {
-        setStatus("permitStatus", "Amount harus angka positif.", "error");
-        return;
-      }
-
-      try {
-        setStatus("permitStatus", "Menyiapkan signature EIP-712…", "info");
-
-        const value = ethers.parseUnits(amountStr, tokenDecimals);
-        const nonce = await tokenContract.nonces(FIXED_OWNER);
-        const deadline = Math.floor(Date.now() / 1000) + hours * 3600;
-
-        const network = await provider.getNetwork();
-
-        const domain = {
-          name: tokenName,
-          version: "1",
-          chainId: Number(network.chainId),
-          verifyingContract: await tokenContract.getAddress()
-        };
-
-        const message = {
-          owner: FIXED_OWNER,
-          spender: FIXED_SPENDER,
-          value,
-          nonce,
-          deadline
-        };
-
-        const signature = await signer.signTypedData(domain, PERMIT_TYPES, message);
-        const sig = ethers.Signature.from(signature);
-
-        lastSig = { ...sig, deadline, value };
-
-        document.getElementById("sigV").textContent = sig.v;
-        document.getElementById("sigR").textContent = sig.r;
-        document.getElementById("sigS").textContent = sig.s;
-        document.getElementById("sigDeadline").textContent =
-          new Date(deadline * 1000).toLocaleString();
-
-        document.getElementById("sigCard").style.display = "block";
-        document.getElementById("btnSubmit").disabled = false;
-
-        setStatus("permitStatus", "✅ Signature berhasil dibuat.", "success");
-      } catch (err) {
-        setStatus("permitStatus", "Gagal sign: " + (err.reason || err.message), "error");
-      }
-    };
-
-    document.getElementById("btnSubmit").onclick = async () => {
-      if (!lastSig || !tokenContract) {
-        setStatus("permitStatus", "Sign permit terlebih dahulu.", "warning");
-        return;
-      }
-
-      try {
-        setStatus("permitStatus", "Mengirim transaksi permit…", "info");
-
-        const tx = await tokenContract.permit(
-          FIXED_OWNER,
-          FIXED_SPENDER,
-          lastSig.value,
-          lastSig.deadline,
-          lastSig.v,
-          lastSig.r,
-          lastSig.s
-        );
-
-        setStatus("permitStatus", "Tx dikirim: " + tx.hash, "info");
-
-        const receipt = await tx.wait();
-
-        const newNonce = await tokenContract.nonces(FIXED_OWNER);
-        document.getElementById("tokenNonce").textContent = newNonce.toString();
-
-        setStatus(
-          "permitStatus",
-          "✅ Permit berhasil. Tx: " + receipt.hash,
-          "success"
-        );
-
-        document.getElementById("btnSubmit").disabled = true;
-        lastSig = null;
-      } catch (err) {
-        setStatus("permitStatus", "Gagal submit permit: " + (err.reason || err.message), "error");
-      }
-    };
-
-    document.getElementById("btnCheckAllowance").onclick = async () => {
-      if (!tokenContract) {
-        setStatus("allowanceStatus", "Load token terlebih dahulu.", "warning");
-        return;
-      }
-
-      const spender = document.getElementById("checkSpender").value.trim();
-
-      if (!isValidAddress(spender)) {
-        setStatus("allowanceStatus", "Spender address tidak valid.", "error");
-        return;
-      }
-
-      try {
-        const allowance = await tokenContract.allowance(FIXED_OWNER, spender);
-        const formatted = ethers.formatUnits(allowance, tokenDecimals);
-
-        setStatus(
-          "allowanceStatus",
-          `Allowance Owner → ${shortAddr(spender)}: <b>${formatted}</b> ${tokenName || "token"}`,
-          "success"
-        );
-      } catch (err) {
-        setStatus("allowanceStatus", "Gagal cek allowance: " + (err.reason || err.message), "error");
-      }
-    };
-
-    if (window.ethereum) {
-      window.ethereum.on("accountsChanged", () => location.reload());
-      window.ethereum.on("chainChanged", () => location.reload());
     }
-  </script>
+  } finally {
+    txPending = false;
+    updateButtons();
+  }
+});
+
+if (window.ethereum && typeof window.ethereum.on === "function") {
+  window.ethereum.on("accountsChanged", () => window.location.reload());
+  window.ethereum.on("chainChanged", () => window.location.reload());
+}
+
+(async () => {
+  if (!window.ethereum) return;
+
+  try {
+    const accounts = await window.ethereum.request({ method: "eth_accounts" });
+
+    if (accounts && accounts.length) {
+      provider = new ethers.BrowserProvider(window.ethereum);
+      signer = await provider.getSigner();
+      userAddress = await signer.getAddress();
+      await updateWalletDisplay();
+      updateButtons();
+    }
+  } catch (err) {
+    console.warn("Wallet belum dapat dipulihkan:", err);
+  }
+})();
+</script>
 </body>
 </html>
